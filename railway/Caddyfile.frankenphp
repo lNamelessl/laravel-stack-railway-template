@@ -1,0 +1,25 @@
+{
+	admin off
+	frankenphp
+
+	# Railway's edge proxy is the only client allowed to reach this container. It
+	# terminates TLS and reports the original scheme and client address in
+	# X-Forwarded-* headers. Caddy ignores those headers from everyone else, and
+	# Laravel trusts them only from this range as well (bootstrap/app.php).
+	trusted_proxies static 100.64.0.0/10
+}
+
+:{$PORT:8080} {
+	root * /app/public
+	encode zstd gzip
+
+	# Compiled assets carry a content hash in their file name, so browsers may keep them forever.
+	@immutable path /build/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	# Classic mode: PHP handles each request with the request lifecycle a Laravel
+	# developer expects (no Octane, no worker mode).
+	php_server {
+		resolve_root_symlink
+	}
+}

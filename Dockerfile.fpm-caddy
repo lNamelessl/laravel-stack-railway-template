@@ -1,0 +1,88 @@
+# Alternative runtime of the Laravel Production Stack: PHP-FPM behind Caddy in one image.
+# Same vendor and assets stages as the FrankenPHP Dockerfile; only the base image and the
+# last stage differ. Kept for everyone who prefers PHP-FPM over FrankenPHP.
+#
+#   php:8.5.14-fpm-bookworm                     sha256:7ee47e005c25ffcc7df2d82b3fd6f9f49dd37abadfda293d6550d5a654f45330
+#   mlocati/php-extension-installer:2.13.4      sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de
+#   caddy:2.11.9-alpine                         sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+#   composer:2.11.4                             sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646
+#   node:24.24.0-bookworm-slim                  sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+
+# ---- Stage 0: PHP with the extensions the stack needs ---------------------------------------
+FROM php:8.5.14-fpm-bookworm@sha256:7ee47e005c25ffcc7df2d82b3fd6f9f49dd37abadfda293d6550d5a654f45330 AS base
+
+# pdo_pgsql: Postgres. pcntl: Horizon (process control). redis: Valkey. opcache: bytecode cache.
+COPY --from=mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions pdo_pgsql pcntl redis opcache \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app
+
+# ---- Stage 1: PHP dependencies ---------------------------------------------------------------
+FROM base AS vendor
+
+COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 /usr/bin/composer /usr/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1
+ENV COMPOSER_HOME=/tmp/composer
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
+
+COPY . .
+
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-interaction \
+    && rm -rf /tmp/composer \
+        bootstrap/cache/config.php \
+        bootstrap/cache/routes-v7.php \
+        bootstrap/cache/events.php \
+        storage/framework/cache/data \
+        storage/framework/views/*.php \
+        storage/framework/sessions/* \
+        storage/logs/* \
+    && mkdir -p storage/framework/cache/data storage/framework/views storage/framework/sessions storage/logs
+
+# ---- Stage 2: frontend assets ----------------------------------------------------------------
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS assets
+
+WORKDIR /app
+
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --no-audit --no-fund
+
+COPY --from=vendor /app/vendor ./vendor
+
+COPY vite.config.js ./
+COPY resources ./resources
+COPY public ./public
+
+RUN npm run build
+
+# ---- Caddy, as a static binary ---------------------------------------------------------------
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
+
+# ---- Stage 3: runtime ------------------------------------------------------------------------
+FROM base AS runtime
+
+WORKDIR /app
+
+COPY railway/php.ini /usr/local/etc/php/conf.d/zz-starter.ini
+COPY railway/Caddyfile /etc/caddy/Caddyfile
+COPY railway/php-fpm.conf /usr/local/etc/php-fpm.d/zz-starter.conf
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
+
+COPY --from=vendor --chown=app:app /app .
+COPY --from=assets --chown=app:app /app/public/build ./public/build
+
+COPY railway/production.env /app/.env
+
+RUN chmod 755 railway/entrypoint.sh railway/serve.sh \
+    && sed -i 's|^;\?pid *=.*|pid = /tmp/php-fpm.pid|' /usr/local/etc/php-fpm.conf \
+    && mkdir -p /data/caddy /config/caddy && chown app:app /data/caddy /config/caddy
+
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config HOME=/tmp
+
+USER app
+
+CMD ["/app/railway/entrypoint.sh", "web"]

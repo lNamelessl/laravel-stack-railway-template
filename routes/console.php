@@ -1,0 +1,23 @@
+<?php
+
+use App\Events\DemoScheduled;
+use App\Jobs\RecordDemoRun;
+use App\Support\BroadcastsSafely;
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('inspire', function () {
+    $this->comment(Inspiring::quote());
+})->purpose('Display an inspiring quote');
+
+// Starter stack demo: once a minute the scheduler announces itself on Reverb and
+// enqueues the demo job, which the Horizon worker then processes. It has no
+// public trigger. Turn it off with STARTER_DEMO=false on the scheduler service.
+if (config('starter.demo')) {
+    Schedule::call(function () {
+        BroadcastsSafely::send(new DemoScheduled(now()->toIso8601String()));
+
+        RecordDemoRun::dispatch();
+    })->everyMinute()->withoutOverlapping()->onOneServer()->name('starter:demo');
+}
