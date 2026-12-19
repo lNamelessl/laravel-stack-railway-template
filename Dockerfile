@@ -13,8 +13,14 @@
 #   composer:2.11.4                             sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646
 #   node:24.24.0-bookworm-slim                  sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
+# ---- Stage 0: FrankenPHP with the PHP extensions the stack needs -----------------------------
+# The base image ships without pcntl and posix, which Horizon requires.
+FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9 AS base
+
+RUN install-php-extensions pcntl posix
+
 # ---- Stage 1: PHP dependencies ---------------------------------------------------------------
-FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9 AS vendor
+FROM base AS vendor
 
 COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 /usr/bin/composer /usr/bin/composer
 
@@ -61,7 +67,7 @@ COPY public ./public
 RUN npm run build
 
 # ---- Stage 3: runtime ------------------------------------------------------------------------
-FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9 AS runtime
+FROM base AS runtime
 
 WORKDIR /app
 
