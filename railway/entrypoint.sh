@@ -44,7 +44,9 @@ fi
 # On a fresh deployment they start at the same moment as this container, and
 # Postgres needs a moment before it accepts connections. Each probe is a separate
 # process with a time cap, so a connection that hangs cannot block the wait.
-deadline=$(( SECONDS + STARTUP_TIMEOUT ))
+# (Elapsed time comes from date: this script runs under plain sh, not bash.)
+started=$(date +%s)
+deadline=$(( started + STARTUP_TIMEOUT ))
 shown=0
 
 while :; do
@@ -61,7 +63,7 @@ while :; do
         shown=1
     fi
 
-    if [ "$SECONDS" -ge "$deadline" ]; then
+    if [ "$(date +%s)" -ge "$deadline" ]; then
         say "$out" | tail -n 2 | sed 's/^/    /' >&2
         die "Postgres and Valkey did not become ready within ${STARTUP_TIMEOUT} seconds." \
             "Open the Deploy Logs of the Postgres and Valkey services of this project. If a password or host was changed, restore it: DB_URL must contain the Postgres service's own DATABASE_URL and REDIS_PASSWORD must be the Valkey service's own password."
