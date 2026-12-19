@@ -14,10 +14,11 @@
 #   node:24.24.0-bookworm-slim                  sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 # ---- Stage 0: FrankenPHP with the PHP extensions the stack needs -----------------------------
-# The base image ships without pcntl and posix, which Horizon requires.
+# pcntl + posix: Horizon (process control). redis: Valkey. zip: Composer's downloads.
+# The helper skips whatever the base image already has.
 FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9 AS base
 
-RUN install-php-extensions pcntl posix
+RUN install-php-extensions pcntl posix redis zip
 
 # ---- Stage 1: PHP dependencies ---------------------------------------------------------------
 FROM base AS vendor
