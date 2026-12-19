@@ -15,9 +15,10 @@ Artisan::command('inspire', function () {
 // enqueues the demo job, which the Horizon worker then processes. It has no
 // public trigger. Turn it off with STARTER_DEMO=false on the scheduler service.
 if (config('starter.demo')) {
+    // The name has to be set first: withoutOverlapping() refuses an unnamed event.
     Schedule::call(function () {
         BroadcastsSafely::send(new DemoScheduled(now()->toIso8601String()));
 
         RecordDemoRun::dispatch();
-    })->everyMinute()->withoutOverlapping()->onOneServer()->name('starter:demo');
+    })->everyMinute()->name('starter:demo')->withoutOverlapping()->onOneServer();
 }
