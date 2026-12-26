@@ -6,7 +6,11 @@
 	# terminates TLS and reports the original scheme and client address in
 	# X-Forwarded-* headers. Caddy ignores those headers from everyone else, and
 	# Laravel trusts them only from this range as well (bootstrap/app.php).
-	trusted_proxies static 100.64.0.0/10
+	# (trusted_proxies is a subdirective of "servers"; at the top level Caddy
+	# refuses to start with "unrecognized global option".)
+	servers {
+		trusted_proxies static 100.64.0.0/10
+	}
 }
 
 :{$PORT:8080} {
