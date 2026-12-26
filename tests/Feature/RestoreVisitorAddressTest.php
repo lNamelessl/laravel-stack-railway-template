@@ -11,7 +11,7 @@ class RestoreVisitorAddressTest extends TestCase
     use RefreshDatabase;
 
     /** The proxy trust that bootstrap/app.php configures for the web request. */
-    private function run(Request $request): Request
+    private function throughMiddleware(Request $request): Request
     {
         Request::setTrustedProxies(['100.64.0.0/10'], Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
 
@@ -22,7 +22,7 @@ class RestoreVisitorAddressTest extends TestCase
 
     public function test_visitor_address_from_a_trusted_proxy_is_used(): void
     {
-        $request = $this->run(Request::create('/dashboard', 'GET', server: [
+        $request = $this->throughMiddleware(Request::create('/dashboard', 'GET', server: [
             'REMOTE_ADDR' => '100.64.0.9',           // Railway's private network
             'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 152.233.29.5',
             'HTTP_X_REAL_IP' => '203.0.113.7',
@@ -33,7 +33,7 @@ class RestoreVisitorAddressTest extends TestCase
 
     public function test_real_ip_header_from_an_untrusted_caller_is_ignored(): void
     {
-        $request = $this->run(Request::create('/dashboard', 'GET', server: [
+        $request = $this->throughMiddleware(Request::create('/dashboard', 'GET', server: [
             'REMOTE_ADDR' => '198.51.100.4',         // not a proxy this application trusts
             'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 152.233.29.5',
             'HTTP_X_REAL_IP' => '203.0.113.7',
@@ -44,7 +44,7 @@ class RestoreVisitorAddressTest extends TestCase
 
     public function test_invalid_real_ip_value_is_ignored(): void
     {
-        $request = $this->run(Request::create('/dashboard', 'GET', server: [
+        $request = $this->throughMiddleware(Request::create('/dashboard', 'GET', server: [
             'REMOTE_ADDR' => '100.64.0.9',
             'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
             'HTTP_X_REAL_IP' => 'not-an-address',
@@ -55,7 +55,7 @@ class RestoreVisitorAddressTest extends TestCase
 
     public function test_private_network_call_without_forwarding_headers_keeps_its_own_address(): void
     {
-        $request = $this->run(Request::create('/up', 'GET', server: ['REMOTE_ADDR' => '100.64.0.20']));
+        $request = $this->throughMiddleware(Request::create('/up', 'GET', server: ['REMOTE_ADDR' => '100.64.0.20']));
 
         $this->assertSame('100.64.0.20', $request->ip());
     }
