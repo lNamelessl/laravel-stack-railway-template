@@ -88,8 +88,8 @@ Measured on Railway on 2026-12-26, idle, no traffic.
 
 | Item | Value |
 |---|---|
-| Memory per service | `web` 186 MB, `worker` 212 MB, `scheduler` 121 MB, `Reverb` 125 MB, `Postgres` 67 MB, `Valkey` 12 MB. Total about 0.72 GB. |
-| Estimated monthly idle cost | About $8 of usage: memory $7.2 (at $10 per GB-month), CPU $0.9 (at $20 per vCPU-month), volume and egress under $0.05. Billed per minute on actual usage. The Hobby plan ($5 a month) includes $5 of usage. |
+| Memory per service | `web` 194 MB, `worker` 191 MB, `scheduler` 125 MB, `Reverb` 126 MB, `Postgres` 69 MB, `Valkey` 11 MB. Total about 0.70 GB. Railway's memory metric, which is what is billed; roughly a third of it is application memory and the rest is file cache from the image. |
+| Estimated monthly idle cost | About $8 of usage: memory $7.0 (at $10 per GB-month) and CPU $1.2 (at $20 per vCPU-month, 0.06 vCPU on average), with volume and egress under $0.05. Billed per minute on actual usage. The Hobby plan ($5 a month) includes $5 of usage. |
 | Under load | Each extra Horizon worker process takes about 55 MB. Horizon may start up to 10. |
 | Scaling | One replica of each service. Workers do not scale with the backlog, nothing scales to zero, and the web service does not scale out. Laravel Cloud offers all three, plus managed Reverb clusters. |
 | Reverb | A single node. |
@@ -112,11 +112,11 @@ One click creates the six services, their generated secrets, the public domains 
 
 ## About Hosting
 
-Railway builds the image from this repository and injects the port. `web` and `Reverb` get public HTTPS domains; the six services talk over the private network. The application reads only per-deployment values from variables: `APP_KEY`, `APP_URL`, `DB_URL`, `REDIS_HOST`, `REDIS_PASSWORD`, the two Reverb secrets and `ADMIN_PASSWORD`. Everything else, including the cache, session and queue drivers, is baked into the image's production `.env`. Deploy Logs of the `web` service show the migrations and the administrator banner; a failed start prints the cause and the next action.
+Railway builds the image from this repository and injects the port. `web` and `Reverb` get public HTTPS domains; the six services talk over the private network. The application reads only per-deployment values from variables: `APP_KEY`, `APP_URL`, `DB_URL`, `REDIS_HOST`, `REDIS_PASSWORD`, the two Reverb secrets and `ADMIN_PASSWORD`. Everything else, including the cache, session and queue drivers, is baked into the image's production `.env`. Deploy Logs of the `web` service show the migrations and the administrator banner. A deployment that cannot reach its database states the cause and the next action in Deploy Logs and is marked failed, while the previous deployment keeps serving.
 
 ## Why Deploy
 
-The Laravel starter on the marketplace is an example application on a development server, with web and Postgres only. This stack is what a Laravel application needs in production, assembled for you: a production web server on PHP 8.5, Valkey for cache, sessions and queue, a Horizon worker with its dashboard, a scheduler and Reverb. No other Railway template ships Horizon or Reverb with Laravel. Registration and login work on the first visit, with a seeded administrator, and the dashboard proves every service is doing its job.
+The Laravel starter on the marketplace is an example application on a development server, with web and Postgres only. This stack is what a Laravel application needs in production, assembled for you: a production web server on PHP 8.5, Valkey for cache, sessions and queue, a Horizon worker with its dashboard, a scheduler and Reverb. No other Laravel listing on the marketplace mentions Horizon or Reverb in its name or description, and the searches `reverb` and `octane` return nothing (checked on 2026-12-26). Registration and login work on the first visit, with a seeded administrator, and the dashboard proves every service is doing its job.
 
 ## Common Use Cases
 
