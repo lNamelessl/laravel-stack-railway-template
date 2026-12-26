@@ -7,23 +7,24 @@
 #   runtime  FrankenPHP in classic mode: one process serves static files and runs PHP
 #
 # Base images are pinned by digest. Each digest is the multi-architecture index of the
-# tag named beside it, as published on Docker Hub on 2026-12-19.
+# tag named beside it, as published on 2026-12-26. To take a newer build of a tag,
+# look up its current digest and replace it here.
 #
-#   dunglas/frankenphp:1.14.2-php8.5-bookworm   sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9
-#   composer:2.11.4                             sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646
+#   dunglas/frankenphp:1.14.2-php8.5-bookworm   sha256:9b08c89e0a9423cf93bae4e4390aa1dd13f7c1f3ba06707a05c23031fd637339
+#   composer:2.11.4                             sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e
 #   node:24.24.0-bookworm-slim                  sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 # ---- Stage 0: FrankenPHP with the PHP extensions the stack needs -----------------------------
 # pdo_pgsql: Postgres. pcntl + posix: Horizon (process control). redis: Valkey. zip:
 # Composer's downloads. The base image ships without them; the helper skips any that exist.
-FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:ba10fed55d5d94f471524f30692a92ac7b44d6e4c1dee80e24254588af9683d9 AS base
+FROM dunglas/frankenphp:1.14.2-php8.5-bookworm@sha256:9b08c89e0a9423cf93bae4e4390aa1dd13f7c1f3ba06707a05c23031fd637339 AS base
 
 RUN install-php-extensions pdo_pgsql pcntl posix redis zip
 
 # ---- Stage 1: PHP dependencies ---------------------------------------------------------------
 FROM base AS vendor
 
-COPY --from=composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/bin/composer
 
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV COMPOSER_HOME=/tmp/composer
