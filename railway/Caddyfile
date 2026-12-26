@@ -10,6 +10,11 @@
 	# refuses to start with "unrecognized global option".)
 	servers {
 		trusted_proxies static 100.64.0.0/10
+		# Railway's edge also sets X-Real-IP to the visitor's address (it replaces
+		# spoofed values). Taking the client from there keeps X-Forwarded-For to
+		# the visitor alone, so Laravel's $request->ip() is the visitor and not
+		# one of Railway's public edge nodes.
+		client_ip_headers X-Real-IP
 	}
 }
 
