@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RestoreVisitorAddress;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Starter stack addition: lets $request->ip() report the visitor instead of
         // Railway's edge node (runs after the proxy trust above is applied).
-        $middleware->append(\App\Http\Middleware\RestoreVisitorAddress::class);
+        $middleware->append(RestoreVisitorAddress::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

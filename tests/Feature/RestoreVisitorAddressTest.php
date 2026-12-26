@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\RestoreVisitorAddress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class RestoreVisitorAddressTest extends TestCase
@@ -15,7 +17,7 @@ class RestoreVisitorAddressTest extends TestCase
     {
         Request::setTrustedProxies(['100.64.0.0/10'], Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
 
-        (new \App\Http\Middleware\RestoreVisitorAddress)->handle($request, fn () => response('ok'));
+        (new RestoreVisitorAddress)->handle($request, fn () => response('ok'));
 
         return $request;
     }
@@ -62,7 +64,7 @@ class RestoreVisitorAddressTest extends TestCase
 
     public function test_registered_request_pipeline_reports_the_visitor(): void
     {
-        \Illuminate\Support\Facades\Route::get('/__visitor-address', fn (Request $request) => ['ip' => $request->ip()]);
+        Route::get('/__visitor-address', fn (Request $request) => ['ip' => $request->ip()]);
 
         $this->getJson('/__visitor-address', [
             'REMOTE_ADDR' => '100.64.0.9',

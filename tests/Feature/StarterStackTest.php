@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\DemoRunRecorded;
 use App\Jobs\RecordDemoRun;
 use App\Models\DemoRun;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Broadcasting\Broadcaster;
+use Illuminate\Contracts\Broadcasting\Factory as BroadcastingFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Broadcast;
@@ -96,17 +99,22 @@ class StarterStackTest extends TestCase
 
     public function test_the_demo_job_records_a_run_and_broadcasts_it(): void
     {
-        // The job sends the event through the broadcaster contract; expect exactly one
-        // transmission on the public channel, carrying the row that was just written.
-        $this->mock(Broadcaster::class)
-            ->shouldReceive('broadcast')
+        // Laravel sends a broadcast through the factory's default connection. Expect exactly
+        // one transmission on the public channel, carrying the row that was just written.
+        $broadcaster = Mockery::mock(Broadcaster::class);
+        $broadcaster->shouldReceive('broadcast')
             ->once()
             ->with(
-                null,
                 Mockery::on(fn (array $channels) => $channels[0]->name === 'demo-runs'),
+                DemoRunRecorded::class,
                 Mockery::on(fn (array $payload) => is_int($payload['id']) && $payload['worker'] === (gethostname() ?: null) && is_string($payload['ran_at'])),
-                Mockery::type('string'),
             );
+
+        $this->mock(BroadcastingFactory::class)
+            ->shouldReceive('connection')
+            ->once()
+            ->with(null)
+            ->andReturn($broadcaster);
 
         (new RecordDemoRun)->handle();
 
@@ -142,7 +150,7 @@ class StarterStackTest extends TestCase
      * Builds the application's schedule from routes/console.php with the demo
      * flag set as requested, without touching the already running schedule.
      *
-     * @return array<int, \Illuminate\Console\Scheduling\Event>
+     * @return array<int, Event>
      */
     private function scheduledEvents(bool $demo): array
     {
