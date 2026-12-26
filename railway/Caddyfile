@@ -22,6 +22,12 @@
 	root * /app/public
 	encode zstd gzip
 
+	# Symfony/Laravel take the client address from the hop nearest to the server that is
+	# not a trusted proxy. Railway's public edge nodes have no fixed range, so the chain
+	# "visitor, edge node" would make the edge node the client. Caddy has already verified
+	# the visitor address (client_ip_headers above); hand PHP that single address.
+	request_header X-Forwarded-For {http.request.client_ip}
+
 	# Compiled assets carry a content hash in their file name, so browsers may keep them forever.
 	@immutable path /build/*
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
