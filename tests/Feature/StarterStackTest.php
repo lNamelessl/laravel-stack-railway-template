@@ -6,10 +6,10 @@ use App\Events\DemoRunRecorded;
 use App\Jobs\RecordDemoRun;
 use App\Models\DemoRun;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Broadcasting\Broadcaster;
-use Illuminate\Contracts\Broadcasting\Factory as BroadcastingFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Broadcast;
@@ -99,8 +99,9 @@ class StarterStackTest extends TestCase
 
     public function test_the_demo_job_records_a_run_and_broadcasts_it(): void
     {
-        // Laravel sends a broadcast through the factory's default connection. Expect exactly
-        // one transmission on the public channel, carrying the row that was just written.
+        // Laravel queues the broadcast through the manager and sends it on the default
+        // connection. Only that connection lookup is replaced; queueing runs the real code.
+        // Expect exactly one transmission on the public channel, carrying the new row.
         $broadcaster = Mockery::mock(Broadcaster::class);
         $broadcaster->shouldReceive('broadcast')
             ->once()
@@ -110,11 +111,9 @@ class StarterStackTest extends TestCase
                 Mockery::on(fn (array $payload) => is_int($payload['id']) && $payload['worker'] === (gethostname() ?: null) && is_string($payload['ran_at'])),
             );
 
-        $this->mock(BroadcastingFactory::class)
-            ->shouldReceive('connection')
-            ->once()
-            ->with(null)
-            ->andReturn($broadcaster);
+        $manager = Mockery::mock(BroadcastManager::class.'[connection]', [$this->app]);
+        $manager->shouldReceive('connection')->once()->with(null)->andReturn($broadcaster);
+        $this->app->instance(BroadcastManager::class, $manager);
 
         (new RecordDemoRun)->handle();
 
