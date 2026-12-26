@@ -4,29 +4,19 @@
 
 	# Railway's edge proxy is the only client allowed to reach this container. It
 	# terminates TLS and reports the original scheme and client address in
-	# X-Forwarded-* headers. Caddy ignores those headers from everyone else, and
-	# Laravel trusts them only from this range as well (bootstrap/app.php).
+	# X-Forwarded-* headers. Caddy passes those headers on only when the request
+	# comes from this range, and Laravel trusts them only from this range as well
+	# (bootstrap/app.php).
 	# (trusted_proxies is a subdirective of "servers"; at the top level Caddy
 	# refuses to start with "unrecognized global option".)
 	servers {
 		trusted_proxies static 100.64.0.0/10
-		# Railway's edge also sets X-Real-IP to the visitor's address (it replaces
-		# spoofed values). Taking the client from there keeps X-Forwarded-For to
-		# the visitor alone, so Laravel's $request->ip() is the visitor and not
-		# one of Railway's public edge nodes.
-		client_ip_headers X-Real-IP
 	}
 }
 
 :{$PORT:8080} {
 	root * /app/public
 	encode zstd gzip
-
-	# Symfony/Laravel take the client address from the hop nearest to the server that is
-	# not a trusted proxy. Railway's public edge nodes have no fixed range, so the chain
-	# "visitor, edge node" would make the edge node the client. Caddy has already verified
-	# the visitor address (client_ip_headers above); hand PHP that single address.
-	request_header X-Forwarded-For {http.request.client_ip}
 
 	# Compiled assets carry a content hash in their file name, so browsers may keep them forever.
 	@immutable path /build/*

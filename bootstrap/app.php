@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // there may set X-Forwarded-For / X-Forwarded-Proto, so the application
         // generates https URLs and secure cookies for the public domain.
         $middleware->trustProxies(at: ['100.64.0.0/10']);
+
+        // Starter stack addition: lets $request->ip() report the visitor instead of
+        // Railway's edge node (runs after the proxy trust above is applied).
+        $middleware->append(\App\Http\Middleware\RestoreVisitorAddress::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
