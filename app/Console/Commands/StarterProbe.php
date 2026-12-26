@@ -91,6 +91,8 @@ class StarterProbe extends Command
     /**
      * Turn a driver error into a sentence, keeping the driver's own words in
      * brackets so the log still shows the technical cause.
+     *
+     * @param  array<string, string>  $known  driver message fragment => plain-language cause
      */
     private function plainReason(string $message, array $known): string
     {

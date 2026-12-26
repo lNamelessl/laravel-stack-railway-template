@@ -67,9 +67,10 @@ return [
     |
     */
 
+    // Starter stack change: the cast keeps static analysis (composer ci:check) at level 7.
     'prefix' => env(
         'HORIZON_PREFIX',
-        Str::slug(env('APP_NAME', 'laravel'), '_').'_horizon:'
+        Str::slug((string) env('APP_NAME', 'laravel'), '_').'_horizon:'
     ),
 
     /*

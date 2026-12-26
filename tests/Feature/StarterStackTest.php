@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Events\DemoRunRecorded;
 use App\Jobs\RecordDemoRun;
 use App\Models\DemoRun;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Broadcasting\Broadcaster;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Mockery;
 use RuntimeException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -95,14 +96,21 @@ class StarterStackTest extends TestCase
 
     public function test_the_demo_job_records_a_run_and_broadcasts_it(): void
     {
-        Broadcast::fake();
+        // The job sends the event through the broadcaster contract; expect exactly one
+        // transmission on the public channel, carrying the row that was just written.
+        $this->mock(Broadcaster::class)
+            ->shouldReceive('broadcast')
+            ->once()
+            ->with(
+                null,
+                Mockery::on(fn (array $channels) => $channels[0]->name === 'demo-runs'),
+                Mockery::on(fn (array $payload) => is_int($payload['id']) && $payload['worker'] === (gethostname() ?: null) && is_string($payload['ran_at'])),
+                Mockery::type('string'),
+            );
 
         (new RecordDemoRun)->handle();
 
-        $run = DemoRun::sole();
-
-        $this->assertSame(gethostname() ?: null, $run->worker);
-        Broadcast::assertPushed(DemoRunRecorded::class, fn ($event) => $event->id === $run->id && $event->worker === $run->worker);
+        $this->assertSame(gethostname() ?: null, DemoRun::sole()->worker);
     }
 
     public function test_a_failed_broadcast_does_not_fail_the_demo_job(): void

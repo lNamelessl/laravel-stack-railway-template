@@ -32,6 +32,7 @@ class DemoRuns extends Component
         $this->refreshRuns();
     }
 
+    /** @param  array{scheduled_at?: string}  $payload */
     #[On('demo-scheduled')]
     public function scheduled(array $payload): void
     {

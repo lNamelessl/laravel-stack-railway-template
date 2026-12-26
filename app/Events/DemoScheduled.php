@@ -22,6 +22,7 @@ class DemoScheduled implements ShouldBroadcastNow
         return [new Channel('demo-runs')];
     }
 
+    /** @return array{scheduled_at: string} */
     public function broadcastWith(): array
     {
         return ['scheduled_at' => $this->scheduledAt];

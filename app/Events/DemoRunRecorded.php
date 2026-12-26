@@ -30,6 +30,7 @@ class DemoRunRecorded implements ShouldBroadcastNow
         return [new Channel('demo-runs')];
     }
 
+    /** @return array{id: int, worker: string|null, ran_at: string} */
     public function broadcastWith(): array
     {
         return [
