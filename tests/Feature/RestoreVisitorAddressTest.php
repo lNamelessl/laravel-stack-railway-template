@@ -60,8 +60,14 @@ class RestoreVisitorAddressTest extends TestCase
         $this->assertSame('100.64.0.20', $request->ip());
     }
 
-    public function test_middleware_is_registered_for_web_requests(): void
+    public function test_registered_request_pipeline_reports_the_visitor(): void
     {
-        $this->assertContains(\App\Http\Middleware\RestoreVisitorAddress::class, $this->app->make(\Illuminate\Contracts\Http\Kernel::class)->middleware());
+        \Illuminate\Support\Facades\Route::get('/__visitor-address', fn (Request $request) => ['ip' => $request->ip()]);
+
+        $this->getJson('/__visitor-address', [
+            'REMOTE_ADDR' => '100.64.0.9',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 152.233.29.5',
+            'HTTP_X_REAL_IP' => '203.0.113.7',
+        ])->assertExactJson(['ip' => '203.0.113.7']);
     }
 }
