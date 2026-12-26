@@ -2,6 +2,7 @@
 
 use App\Events\DemoScheduled;
 use App\Jobs\RecordDemoRun;
+use App\Models\DemoRun;
 use App\Support\BroadcastsSafely;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -20,5 +21,8 @@ if (config('starter.demo')) {
         BroadcastsSafely::send(new DemoScheduled(now()->toIso8601String()));
 
         RecordDemoRun::dispatch();
+
+        // The dashboard lists the latest runs; older rows would only grow the table.
+        DemoRun::query()->where('created_at', '<', now()->subDay())->delete();
     })->everyMinute()->name('starter:demo')->withoutOverlapping()->onOneServer();
 }

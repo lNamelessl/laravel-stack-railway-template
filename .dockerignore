@@ -27,5 +27,6 @@ pint.json
 .phpactor.json
 *.md
 !README.md
+!NOTICE.md
 railway/Dockerfile.*
 Dockerfile.*
